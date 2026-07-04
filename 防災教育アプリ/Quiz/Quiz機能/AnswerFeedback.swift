@@ -7,44 +7,83 @@
 
 import SwiftUI
 
-// MARK: - 正解時の結果オーバーレイ
-// 不正解版(IncorrectResultOverlayなど)とは意図的に別structにしている。
-// 色・文言・将来の演出(正解時だけ紙吹雪を出す等)がそれぞれ独立して変更できるようにするため。
+// MARK: - 正解時の結果オーバーレイ（Duolingo風デザイン）
 
 struct CorrectResultOverlay: View {
     @Environment(\.screenUI) private var screenUI
+    @State private var isExplanationExpanded: Bool = false
 
     let explanation: String
     let onNext: () -> Void
+    var onShare: (() -> Void)? = nil
+    var onFlag: (() -> Void)? = nil
 
     var body: some View {
-        VStack(spacing: 20 * screenUI.scale) {
-            Text("正解")
-                .font(.system(size: 34 * screenUI.scale, weight: .heavy))
-                .foregroundColor(Color(red: 0.16, green: 0.35, blue: 0.10))
+        VStack(spacing: 16 * screenUI.scale) {
+            // 上段: チェックマーク + "Good job!" + 共有/フラグアイコン
+            HStack {
+                HStack(spacing: 10 * screenUI.scale) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 26 * screenUI.scale, height: 26 * screenUI.scale)
+                        .foregroundColor(Color(red: 0.35, green: 0.65, blue: 0.25))
 
-            Text(explanation)
-                .font(.system(size: 17 * screenUI.scale))
-                .foregroundColor(.black.opacity(0.75))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                    Text("正解!")
+                        .font(.system(size: 26 * screenUI.scale, weight: .heavy))
+                        .foregroundColor(Color(red: 0.25, green: 0.50, blue: 0.15))
+                }
 
+                Spacer()
+
+            }
+
+            // 中段: 解説の折りたたみ開閉ボタン + 展開時の本文
+            VStack(spacing: 10 * screenUI.scale) {
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isExplanationExpanded.toggle()
+                    }
+                }) {
+                    Text("詳しい説明")
+                        .font(.system(size: 18 * screenUI.scale, weight: .bold))
+                        .foregroundColor(Color(red: 0.35, green: 0.65, blue: 0.25))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14 * screenUI.scale)
+                        .background(Color(red: 0.88, green: 0.95, blue: 0.72))
+                        .clipShape(RoundedRectangle(cornerRadius: 16 * screenUI.scale))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16)
+                                .stroke(Color.green.opacity(0.5), lineWidth: 2)
+                        )
+                }
+
+                if isExplanationExpanded {
+                    Text(explanation)
+                        .font(.system(size: 15 * screenUI.scale))
+                        .foregroundColor(.black.opacity(0.75))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4 * screenUI.scale)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+
+            // 下段: 次へボタン
             Button(action: onNext) {
                 Text("次へ")
-                    .font(.system(size: 25 * screenUI.scale, weight: .bold))
+                    .font(.system(size: 18 * screenUI.scale, weight: .bold))
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10 * screenUI.scale)
+                    .padding(.vertical, 16 * screenUI.scale)
                     .background(Color(red: 0.45, green: 0.70, blue: 0.25))
                     .clipShape(Capsule())
             }
         }
-        .padding(28 * screenUI.scale)
+        .padding(24 * screenUI.scale)
         .frame(maxWidth: .infinity)
-        .background(Color(red: 0.92, green: 0.98, blue: 0.89))
-        .clipShape(
-            RoundedRectangle(cornerRadius: 28 * screenUI.scale)
-        )
+        .background(Color(red: 0.88, green: 0.97, blue: 0.80))
+        .clipShape(RoundedRectangle(cornerRadius: 28 * screenUI.scale))
     }
 }
 
