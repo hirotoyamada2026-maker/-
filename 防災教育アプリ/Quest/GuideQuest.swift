@@ -276,7 +276,7 @@ private struct GuideCardWrapper<Content: View>: View {
             )
     }
 }
-
+ 
 // MARK: - #1 Question Card
 
 struct GuideQuestionCard: View {
