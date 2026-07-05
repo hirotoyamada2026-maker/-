@@ -28,6 +28,7 @@ protocol FourChoiceQuizRepresentable {
     var hint: String? { get }
     var explanation: String { get }
     var choiceExplanations: [Int: String] { get }
+    
 }
 
 extension AmateurFourChoiceQuizItem: FourChoiceQuizRepresentable {}
@@ -36,6 +37,16 @@ extension AmateurFourChoiceQuizItem: FourChoiceQuizRepresentable {}
 extension FourChoiceQuizRepresentable {
     func explanationForChoice(_ index: Int) -> String {
         choiceExplanations[index] ?? explanation
+    }
+    /// IncorrectResultOverlayの「正解の選択肢を一言表示する」用途で使う。
+    var correctChoiceText: String {
+        guard choices.indices.contains(correctIndex) else { return "" }
+        return choices[correctIndex]
+    }
+
+    /// 正解の選択肢に対応する解説（choiceExplanationsからcorrectIndexを引くショートカット）
+    var correctExplanation: String {
+        explanationForChoice(correctIndex)
     }
 }
 // MARK: - 4つの選択肢ボタンの見た目（色）を決めるスロット
@@ -114,6 +125,8 @@ struct AmateurFourChoiceQuizView: View {
     @StateObject private var viewModel: AmateurQuizViewModel
     @Environment(\.screenUI) private var screenUI
     private let accentColor: Color
+    @State private var isShowingHint: Bool = false
+    @State private var isShowingExplanation: Bool = false
 
     init(
         items: [any FourChoiceQuizRepresentable],
@@ -127,15 +140,18 @@ struct AmateurFourChoiceQuizView: View {
     var body: some View {
         ZStack(alignment: .bottom)  {
             VStack(spacing: 30 * screenUI.scale) {
+                // AmateurFourChoiceQuizView 内、QuizProgressHeaderの呼び出し部分
                 QuizProgressHeader(
                     totalCount: viewModel.totalCount,
                     correctCount: viewModel.correctCount,
                     hintAvailable: viewModel.currentItem.hint != nil,
                     hasUsedHint: viewModel.hasUsedHint,
                     accentColor: accentColor,
-                    onHintTap: { viewModel.useHint() },
+                    onHintTap: {
+                        viewModel.useHint()
+                        isShowingHint = true
+                    },
                     onDismiss: {
-                        // ここでは何もせず、さらに親(NavigationStack等)へ伝播する想定
                         // 現時点では仮実装。確認ダイアログは後日実装予定。
                     }
                 )
@@ -163,9 +179,38 @@ struct AmateurFourChoiceQuizView: View {
             .padding(.horizontal, 24 * screenUI.scale)
             .padding(.vertical, 20 * screenUI.scale)
             .background(accentColor.opacity(0.05))
-            AnswerResultOverlay(viewModel: viewModel)
+            AnswerResultOverlay(
+                viewModel: viewModel,
+                onShowExplanation: {
+                    isShowingExplanation = true
+                }
+            )
+            
+            // ヒントバブル：画面中央に表示
+            if isShowingHint, let hint = viewModel.currentItem.hint {
+                Color.black.opacity(0.25)
+                    .ignoresSafeArea()
+                    .onTapGesture { isShowingHint = false }
+
+                HintBubbleView(
+                    hintText: hint,
+                    onAcknowledge: { isShowingHint = false },
+                    accentColor: accentColor
+                )
+                .padding(.horizontal, 14 * screenUI.scale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .transition(.scale.combined(with: .opacity))
+            }
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.phase)
+        .sheet(isPresented: $isShowingExplanation) {
+            MistakeExplanationView(
+                item: viewModel.currentItem,
+                onContinue: {
+                    isShowingExplanation = false
+                }
+            )
+        }
     }
 
     private func choiceState(for index: Int) -> FourChoiceButtonState {

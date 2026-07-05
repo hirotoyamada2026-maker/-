@@ -251,6 +251,55 @@ enum FourChoiceButtonState {
     case disabled
 }
 
+// MARK: - ヒント表示ビュー（マスコット + 吹き出し風ヒントカード）
+
+
+struct HintBubbleView: View {
+    @Environment(\.screenUI) private var screenUI
+
+    let hintText: String
+    let onAcknowledge: () -> Void
+    let accentColor: Color
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 16 * screenUI.scale) {
+            Image("master")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 150 * screenUI.scale, height: 150 * screenUI.scale)
+
+            VStack(alignment: .leading, spacing: 24 * screenUI.scale) {
+                Text(hintText)
+                    .font(.system(size: 17 * screenUI.scale, weight: .medium))
+                    .foregroundColor(.black.opacity(0.85))
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.5)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Button(action: onAcknowledge) {
+                    Text("了解！")
+                        .font(.system(size: 20 * screenUI.scale, weight: .bold))
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8 * screenUI.scale)
+                        .background(Color(red: 0.45, green: 0.75, blue: 0.95))
+                        .clipShape(Capsule())
+                }
+            }
+        }
+        .padding(.trailing, 24 * screenUI.scale)
+        .padding(.vertical, 24 * screenUI.scale)
+        .frame(maxWidth: .infinity)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 32 * screenUI.scale))
+        .overlay(
+            RoundedRectangle(cornerRadius: 32 * screenUI.scale)
+                .stroke(.gray.opacity(0.2), lineWidth: 3 * screenUI.scale)
+        )
+    }
+}
+
 // MARK: - 汎用アクションボタン（4択・穴埋め・並び替え、どのViewModelでも使える）
 
 struct QuizActionButton<ViewModel: QuizAnswerControllable>: View {
@@ -285,6 +334,35 @@ struct QuizActionButton<ViewModel: QuizAnswerControllable>: View {
 
         case .complete:
             EmptyView()
+        }
+    }
+}
+
+#Preview("ヒントバブル") {
+    ScreenUIProvider {
+        ZStack {
+
+            VStack {
+                // 背景に既存の進捗ヘッダーとQuestionCardの雰囲気を再現(疑似的な文脈)
+                QuizProgressHeader(
+                    totalCount: 5,
+                    correctCount: 3,
+                    hintAvailable: true,
+                    hasUsedHint: false,
+                    accentColor: Color(red: 0.96, green: 0.42, blue: 0.42),
+                    onHintTap: {},
+                    onDismiss: {}
+                )
+
+                HintBubbleView(
+                    hintText: "揺れている最中は「移動」より「保護」を優先しよう",
+                    onAcknowledge: { print("了解タップ") },
+                    accentColor: Color(red: 0.96, green: 0.42, blue: 0.42)
+                )
+
+                Spacer()
+            }
+            .padding(24)
         }
     }
 }
