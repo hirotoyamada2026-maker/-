@@ -77,13 +77,13 @@ enum DisasterGuideType: String, CaseIterable, Identifiable {
 
     var sectionScreens: [GuideSectionData] {
         switch self {
-        case .earthquake:  return EarthquakeSection.allCases.map { $0.data }
-        case .tsunami:     return TsunamiSection.allCases.map { $0.data }
-        case .flood:       return FloodSection.allCases.map { $0.data }
-        case .fire:        return FireSection.allCases.map { $0.data }
+        case .earthquake:  return EarthquakeGuideSection.allCases.map { $0.data }
+        case .tsunami:     return TsunamiGuideSection.allCases.map { $0.data }
+        case .flood:       return FloodGuideSection.allCases.map { $0.data }
+        case .fire:        return FireGuideSection.allCases.map { $0.data }
         case .medical:     return MedicalSection.allCases.map { $0.data }
         case .preparation: return PreparationSection.allCases.map { $0.data }
-        case .evacuation:  return EvacuationLifeSection.allCases.map { $0.data }
+        case .evacuation:  return EvacuationGuideLifeSection.allCases.map { $0.data }
         }
     }
 }
@@ -183,42 +183,6 @@ struct GuideSectionScreen: View {
 protocol GuideSectionCase: CaseIterable, Hashable {
     var data: GuideSectionData { get }
 }
-
-//extension DisasterTypeGuideTypes: GuideDisplayable {}
-//extension DisasterKnowledgeGuideTypes: GuideDisplayable {}
-//extension GuideTypes: GuideDisplayable {}
-//
-//extension GuideTypes {
-//    var quizType: QuizTypes? {
-//        switch self {
-//        case .earthquake:
-//            return .earthquakequiz
-//        case .tsunami:
-//            return .tsunamiquiz
-//        case .water:
-//            return .waterquiz
-//        case .fire:
-//            return .firequiz
-//        case .preparation:
-//            return .preparationquiz
-//        case .shelterLife:
-//            return .shelterLifequiz
-//        case .medicalGuide:
-//            return .medicalquiz
-//        }
-//    }
-//}
-
-
-//protocol QuestSectionDisplayable: UnitSectionDisplayable {
-//    var id: String { get }
-//    var name: String { get }
-//    var unit: String { get }
-//    var descriptionText: String { get }
-//    var imageName: String { get }
-//    var color: Color { get }
-//    var guideType: GuideTypes { get } // add this
-//}
 
 protocol UnitSectionDisplayable{
     associatedtype SectionType: GuideSectionCase

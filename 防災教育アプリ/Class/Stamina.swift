@@ -8,15 +8,16 @@
 import SwiftUI
 
 // MARK: - Stamina Store
-
-
 class StaminaStore: ObservableObject {
-    @Published var hearts: Int = 5
-    @Published var refillProgress: Double = 0.0  // 0.0 → 1.0 within current 30-min cycle
 
-    private let maxHearts = 5
-    private let refillSeconds: TimeInterval = 30 * 60  // 30 minutes
-    private let saveKey = "staminaDataV2"
+    @Published var stamina: Int = 100
+    @Published var percentProgress: Double = 0.0
+
+    static let maxStamina = 100
+    private let recoverySecondsPerPoint: TimeInterval = 90
+    static let questCost = 20
+
+    private let saveKey = "staminaDataV3"
     private var timer: Timer?
 
     init() {
@@ -24,17 +25,16 @@ class StaminaStore: ObservableObject {
         startTimer()
     }
 
-    var isFull: Bool { hearts >= maxHearts }
-    var canPlay: Bool { hearts > 0 }
+    var isFull: Bool { stamina >= StaminaStore.maxStamina }
+    var canPlay: Bool { stamina >= StaminaStore.questCost }
 
     // MARK: - Use
 
-    func useHeart() {
+    /// クエスト開始時に呼ぶ。questCost(20)分のスタミナを消費する。
+    /// 消費できるだけのスタミナがない場合は何もしない。
+    func useForQuest() {
         guard canPlay else { return }
-        hearts -= 1
-        if hearts < maxHearts && refillProgress == 0 {
-            // start a fresh cycle if not already counting
-        }
+        stamina = max(0, stamina - StaminaStore.questCost)
         save()
     }
 
@@ -48,14 +48,14 @@ class StaminaStore: ObservableObject {
     }
 
     private func tick() {
-        guard hearts < maxHearts else {
-            refillProgress = 0
+        guard stamina < StaminaStore.maxStamina else {
+            percentProgress = 0
             return
         }
-        refillProgress += 1.0 / refillSeconds
-        if refillProgress >= 1.0 {
-            hearts = min(maxHearts, hearts + 1)
-            refillProgress = hearts < maxHearts ? 0.0 : 0.0
+        percentProgress += 1.0 / recoverySecondsPerPoint
+        if percentProgress >= 1.0 {
+            stamina = min(StaminaStore.maxStamina, stamina + 1)
+            percentProgress = stamina < StaminaStore.maxStamina ? 0.0 : 0.0
             save()
         }
     }
@@ -64,8 +64,8 @@ class StaminaStore: ObservableObject {
 
     private func save() {
         let data: [String: Any] = [
-            "hearts": hearts,
-            "refillProgress": refillProgress,
+            "stamina": stamina,
+            "percentProgress": percentProgress,
             "savedAt": Date().timeIntervalSince1970
         ]
         UserDefaults.standard.set(data, forKey: saveKey)
@@ -73,79 +73,80 @@ class StaminaStore: ObservableObject {
 
     private func load() {
         guard let data = UserDefaults.standard.dictionary(forKey: saveKey),
-              let savedHearts = data["hearts"] as? Int,
-              let savedProgress = data["refillProgress"] as? Double,
+              let savedStamina = data["stamina"] as? Int,
+              let savedProgress = data["percentProgress"] as? Double,
               let savedAt = data["savedAt"] as? Double else {
-            hearts = maxHearts; refillProgress = 0; return
+            stamina = StaminaStore.maxStamina; percentProgress = 0; return
         }
 
         let elapsed = Date().timeIntervalSince1970 - savedAt
-        var h = savedHearts
-        var p = savedProgress + elapsed / refillSeconds
+        var s = savedStamina
+        var p = savedProgress + elapsed / recoverySecondsPerPoint
 
-        while p >= 1.0 && h < maxHearts {
+        while p >= 1.0 && s < StaminaStore.maxStamina {
             p -= 1.0
-            h += 1
+            s += 1
         }
 
-        hearts = min(maxHearts, h)
-        refillProgress = h >= maxHearts ? 0.0 : min(p, 0.9999)
+        stamina = min(StaminaStore.maxStamina, s)
+        percentProgress = s >= StaminaStore.maxStamina ? 0.0 : min(p, 0.9999)
     }
 
     deinit { timer?.invalidate() }
 }
 
-// MARK: - Heart Row View
+struct StaminaBadgeView: View {
+    let stamina: Int
 
-struct HeartsView: View {
-    @ObservedObject var staminaStore: StaminaStore
+    private var scale: CGFloat { ScreenUI.current.scale }
 
-    private let heartColor   = Color(red: 0.93, green: 0.22, blue: 0.32)
-    private let goldColor    = Color(red: 0.97, green: 0.78, blue: 0.15)
-    private let size: CGFloat = 36
+    private let iconGradient = LinearGradient(
+        colors: [
+            Color(red: 0.85, green: 0.25, blue: 0.75),
+            Color(red: 0.55, green: 0.35, blue: 0.92)
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
+    private let numberGradient = LinearGradient(
+        colors: [
+            Color(red: 0.18, green: 0.24, blue: 0.85),
+            Color(red: 0.62, green: 0.5, blue: 0.92)
+        ],
+        startPoint: .leading,
+        endPoint: .trailing
+    )
+
+    private let backgroundColor = Color(red: 0.90, green: 0.85, blue: 0.98)
 
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(0..<5, id: \.self) { index in
-                heartCell(index: index)
-            }
+        HStack(spacing: 0 * scale) {
+            Image("stamina")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 35 * scale, height: 32 * scale)
+                .foregroundStyle(iconGradient)
+
+            Text("\(stamina)%")
+                .font(.system(size: 22 * scale, weight: .heavy))
+                .foregroundStyle(numberGradient)
         }
+        .padding(.horizontal, 4 * scale)
+        .padding(.vertical, 8 * scale)
+        .background(
+            RoundedRectangle(cornerRadius: 12 * scale).fill(backgroundColor)
+        )
+        .fixedSize()
     }
+}
 
-    @ViewBuilder
-    private func heartCell(index: Int) -> some View {
-        let filled   = index < staminaStore.hearts
-        let isNext   = index == staminaStore.hearts   // the next heart to refill
-        let isFull   = staminaStore.hearts >= 5
-        let ringColor: Color = isFull ? goldColor : heartColor
-
-        ZStack {
-            // Ring background track
-            Circle()
-                .stroke(ringColor.opacity(0.18), lineWidth: 3)
-                .frame(width: size, height: size)
-
-            // Animated progress ring (only on the next-to-fill slot)
-            if isNext && !isFull {
-                Circle()
-                    .trim(from: 0, to: staminaStore.refillProgress)
-                    .stroke(heartColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: size, height: size)
-                    .animation(.linear(duration: 1), value: staminaStore.refillProgress)
-            }
-
-            // Full ring when heart is filled (gold when all 5)
-            if filled {
-                Circle()
-                    .stroke(ringColor, lineWidth: 3)
-                    .frame(width: size, height: size)
-            }
-
-            // Heart icon
-            Image(systemName: filled ? "heart.fill" : "heart")
-                .font(.system(size: size * 0.44, weight: .black))
-                .foregroundStyle(filled ? heartColor : heartColor.opacity(0.25))
-        }
+// MARK: - StaminaBadgeView+Preview.swift
+#Preview {
+    VStack(spacing: 20) {
+        StaminaBadgeView(stamina: 100)
+        StaminaBadgeView(stamina: 60)
+        StaminaBadgeView(stamina: 0)
     }
+    .padding()
 }

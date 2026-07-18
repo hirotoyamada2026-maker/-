@@ -8,8 +8,6 @@
 import SwiftUI
 
 struct DailyMissionView: View {
-    @EnvironmentObject var questProgress: QuestProgressStore
-    @EnvironmentObject var pointStore: PointStore
     @Environment(\.dismiss) var dismiss
 
     @State private var dailyMissions: [MissionItem] = makeTodaysMissions()
@@ -64,13 +62,11 @@ struct DailyMissionView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         .navigationBarBackButtonHidden(true)
         .navigationBarHidden(true)
-        .xpToast(store: pointStore)
     }
 
     private func awardXPIfNeeded(for item: MissionItem, source: XPSource) {
         guard item.isCompleted, !rewardedMissionIDs.contains(item.id) else { return }
         rewardedMissionIDs.insert(item.id)
-        pointStore.award(source)
     }
     // MARK: - Header banner
 
@@ -263,7 +259,5 @@ struct MissionRowView: View {
 #Preview {
     NavigationStack {
         DailyMissionView()
-            .environmentObject(QuestProgressStore())
-            .environmentObject(PointStore())
     }
 }

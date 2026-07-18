@@ -7,7 +7,6 @@
 
 import SwiftUI
 
-
 struct MonthlyQuestCard: View {
     private let screen = UIScreen.main.bounds
 
@@ -91,116 +90,243 @@ struct MonthlyQuestCard: View {
     }
 }
 
-// MARK: - Rank Tier
+// MARK: - XPSource.swift
+enum XPSource {
+    case questClear(tier: QuestTier)
+    case questPerfect(tier: QuestTier)
+    case dailyMission
+    case specialMission
+    case monthlyMission
 
-enum RankTier: String {
-    case minarai     = "見習い"
-    case trainer     = "トレーナー"
-    case challenger  = "チャレンジャー"
-    case specialist  = "スペシャリスト"
-    case master      = "マスター"
-    case king        = "王者"
-    case kishin      = "岐神"
+    var xp: Int {
+        switch self {
+        case .questClear(let tier):
+            switch tier {
+            case .trainee: return 20
+            case .amateur: return 30
+            case .veteran: return 70
+            case .master:  return 100 // 暫定値。表に定義なし、要確定
+            }
+        case .questPerfect(let tier):
+            switch tier {
+            case .trainee: return 20  // TRAINEEは「全問正解」概念が薄いため、クリアと同額
+            case .amateur: return 50
+            case .veteran: return 100
+            case .master:  return 150 // 暫定値。表に定義なし、要確定
+            }
+        case .dailyMission:    return 80
+        case .specialMission:  return 150
+        case .monthlyMission:  return 1000
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .questClear(let tier):   return "\(tier.label)クリア"
+        case .questPerfect(let tier): return "\(tier.label)全問正解"
+        case .dailyMission:    return "デイリーミッション"
+        case .specialMission:  return "スペシャルミッション"
+        case .monthlyMission:  return "マンスリーミッション"
+        }
+    }
+}
+
+// MARK: - PointStore.swift
+class PointStore: ObservableObject {
+    @Published var currentPoints: Int {
+        didSet { UserDefaults.standard.set(currentPoints, forKey: "currentPoints") }
+    }
+
+    @Published var latestEvent: XPEvent? = nil
+
+    init() {
+        self.currentPoints = UserDefaults.standard.integer(forKey: "currentPoints")
+    }
+
+    // MARK: - Core
+
+    func addPoints(_ amount: Int) {
+        currentPoints += amount
+    }
+
+    // MARK: - Award XP via source
+
+    func award(_ source: XPSource) {
+        addPoints(source.xp)
+        latestEvent = XPEvent(source: source, amount: source.xp)
+    }
+
+    func questCleared(tier: QuestTier)  { award(.questClear(tier: tier)) }
+    func questPerfected(tier: QuestTier) { award(.questPerfect(tier: tier)) }
+    func dailyCompleted()   { award(.dailyMission) }
+    func specialCompleted() { award(.specialMission) }
+    func monthlyCompleted() { award(.monthlyMission) }
+}
+
+extension PointStore {
+    var totalPoints: Int { currentPoints }
+
+    var currentLevel: Int {
+        var level = 1
+        while level < LevelConfig.maxLevel, currentPoints >= LevelConfig.xpFloor(for: level + 1) {
+            level += 1
+        }
+        return level
+    }
+
+    var currentRankTier: RankTier {
+        RankTier.tier(for: currentLevel)
+    }
+
+    var xpInCurrentLevel: Int {
+        currentPoints - LevelConfig.xpFloor(for: currentLevel)
+    }
+
+    var xpNeededForNextLevel: Int {
+        LevelConfig.xpFloor(for: currentLevel + 1) - LevelConfig.xpFloor(for: currentLevel)
+    }
+
+    var xpProgress: Double {
+        guard xpNeededForNextLevel > 0 else { return 1.0 }
+        return min(1.0, Double(xpInCurrentLevel) / Double(xpNeededForNextLevel))
+    }
+
+    var isMaxLevel: Bool { currentLevel >= LevelConfig.maxLevel }
+}
+
+// MARK: - XP Event
+struct XPEvent: Identifiable {
+    let id = UUID()
+    let source: XPSource
+    let amount: Int
+}
+
+// MARK: - Rank Tier
+enum RankTier: String, CaseIterable {
+    case recruit    = "リクルート"
+    case agent      = "エージェント"
+    case specialist = "スペシャリスト"
+    case guardian   = "ガーディアン"
+    case champion   = "チャンピオン"
 
     static func tier(for level: Int) -> RankTier {
         switch level {
-        case 1...5:   return .minarai
-        case 6...10:  return .trainer
-        case 11...20: return .challenger
+        case 1...10:  return .recruit
+        case 11...20: return .agent
         case 21...30: return .specialist
-        case 31...40: return .master
-        case 41...50: return .king
-        default:      return .kishin
+        case 31...40: return .guardian
+        default:      return .champion // 41...50、および万一level>50時のフォールバック
         }
     }
 
     var color: Color {
         switch self {
-        case .minarai:    return Color(red: 0.60, green: 0.60, blue: 0.60) // gray
-        case .trainer:    return Color(red: 0.18, green: 0.72, blue: 0.42) // green
-        case .challenger: return Color(red: 0.20, green: 0.55, blue: 0.95) // blue
-        case .specialist: return Color(red: 0.58, green: 0.38, blue: 0.92) // purple
-        case .master:     return Color(red: 0.98, green: 0.55, blue: 0.22) // orange
-        case .king:       return Color(red: 0.95, green: 0.20, blue: 0.32) // red
-        case .kishin:     return Color(red: 0.95, green: 0.78, blue: 0.10) // gold
+        case .recruit:    return Color(red: 0.00, green: 0.75, blue: 0.85) // cyan
+        case .agent:      return Color(red: 0.06, green: 0.62, blue: 0.42) // emerald green
+        case .specialist: return Color(red: 0.20, green: 0.55, blue: 0.95) // blue bright
+        case .guardian:   return Color(red: 0.45, green: 0.20, blue: 0.75) // royal purple
+        case .champion:   return Color(red: 0.95, green: 0.78, blue: 0.10) // champion gold
         }
     }
 
     var iconName: String {
         switch self {
-        case .minarai:    return "leaf.fill"
-        case .trainer:    return "figure.run"
-        case .challenger: return "bolt.fill"
+        case .recruit:    return "leaf.fill"
+        case .agent:      return "bolt.fill"
         case .specialist: return "star.fill"
-        case .master:     return "crown.fill"
-        case .king:       return "flame.fill"
-        case .kishin:     return "sparkles"
+        case .guardian:   return "shield.fill"
+        case .champion:   return "crown.fill"
         }
     }
 }
 
 // MARK: - Level Config
-
 struct LevelConfig {
-    /// XP required to reach this level from zero
+
+    static let maxLevel = 50
+
+    private struct Tier {
+        let range: ClosedRange<Int>
+        let base: Int
+        let step: Int
+    }
+
+    // 表の「必要XP(レベル毎)」をそのままbase/stepに変換
+    private static let tiers: [Tier] = [
+        Tier(range: 1...10,  base: 21,  step: 2),
+        Tier(range: 11...20, base: 43,  step: 6),
+        Tier(range: 21...30, base: 96,  step: 12),
+        Tier(range: 31...40, base: 192, step: 24),
+        Tier(range: 41...50, base: 288, step: 36)
+    ]
+
+    /// レベルLからL+1へ上がるために必要なXP(単体コスト)
+    static func xpToNextLevel(from level: Int) -> Int {
+        guard level >= 1, level < maxLevel else { return 0 }
+        guard let tier = tiers.first(where: { $0.range.contains(level) }) else { return 0 }
+        let indexInTier = level - tier.range.lowerBound // 0-indexed(そのティア内で何段目か)
+        return tier.base + tier.step * indexInTier
+    }
+
+    /// そのレベルに到達するために必要な累計XP(Lv1 = 0起点)
+    /// Lv50到達時にちょうど10,000xpになる
     static func xpFloor(for level: Int) -> Int {
         guard level > 1 else { return 0 }
-        return (level - 1) * 500
+        let cappedLevel = min(level, maxLevel)
+        var total = 0
+        for l in 1..<cappedLevel {
+            total += xpToNextLevel(from: l)
+        }
+        return total
     }
-
-    /// XP span of a single level (flat 500 per level)
-    static let xpPerLevel = 500
 }
 
-// MARK: - PointStore level/rank helpers (replace existing extension)
+// MARK: - LevelBadgeView
+struct LevelBadgeView: View {
+    let level: Int
+    let iconName: String
+    private var scale: CGFloat { ScreenUI.current.scale }
 
-
-
-// MARK: - XP Level Bar (updated)
-
-struct XPLevelBar: View {
-    @ObservedObject var store: PointStore
-
-    private let barH: CGFloat = 12
+    private var tier: RankTier { RankTier.tier(for: level) }
 
     var body: some View {
-        let tier = store.currentRankTier
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: tier.iconName)
-                    .foregroundStyle(tier.color)
-                    .font(.system(size: 13, weight: .black))
-                Text("Lv.\(store.currentLevel)  \(tier.rawValue)")
-                    .font(.system(size: 13, weight: .black, design: .rounded))
-                    .foregroundStyle(tier.color)
-                Spacer()
-                Text("\(store.xpInCurrentLevel) / \(store.xpNeededForNextLevel) XP")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.secondary)
-            }
+        HStack(spacing: 10 * scale) {
+            ZStack {
+                Circle()
+                    .fill(tier.color.opacity(0.55))
 
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: barH / 2)
-                        .fill(Color(.systemGray5))
-                        .frame(height: barH)
-
-                    RoundedRectangle(cornerRadius: barH / 2)
-                        .fill(
-                            LinearGradient(
-                                colors: [tier.color, tier.color.opacity(0.6)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: geo.size.width * store.xpProgress, height: barH)
-                        .animation(.spring(response: 0.55, dampingFraction: 0.78), value: store.xpProgress)
-                }
+                Image(iconName)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(4 * scale)
             }
-            .frame(height: barH)
+            .frame(width: 44 * scale, height: 44 * scale)
+            .clipShape(Circle())
+
+            Text("lv. \(level)")
+                .font(.system(size: 24 * scale, weight: .black, design: .rounded))
+                .foregroundColor(.black)
+                .padding(.trailing, 16 * scale)
         }
+        .padding(.leading, 4 * scale)
+        .padding(.vertical, 4 * scale)
+        .background(
+            RoundedRectangle(cornerRadius: 15 * scale)
+                .fill(tier.color.opacity(0.35))
+        )
+        .fixedSize()
     }
 }
 
-
-
+// MARK: - Preview
+#Preview {
+    VStack(spacing: 12) {
+        LevelBadgeView(level: 8, iconName: "shark")   // リクルート・cyan
+        LevelBadgeView(level: 15, iconName: "shark")  // エージェント・emerald
+        LevelBadgeView(level: 25, iconName: "shark")  // スペシャリスト・blue bright
+        LevelBadgeView(level: 35, iconName: "shark")  // ガーディアン・royal purple
+        LevelBadgeView(level: 45, iconName: "shark")  // チャンピオン・gold
+    }
+    .padding()
+    .background(Color.white)
+}

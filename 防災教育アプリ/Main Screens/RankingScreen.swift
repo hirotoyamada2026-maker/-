@@ -8,7 +8,6 @@
 import SwiftUI
 
 struct RankingScreen: View {
-    @EnvironmentObject var pointStore: PointStore
 
     private let screen = UIScreen.main.bounds
     private var w: CGFloat { screen.width }
@@ -202,6 +201,5 @@ struct RankingEntry: Identifiable {
 #Preview {
     NavigationStack {
         RankingScreen()
-            .environmentObject(PointStore())
     }
 }

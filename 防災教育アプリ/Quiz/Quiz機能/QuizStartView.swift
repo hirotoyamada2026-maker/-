@@ -7,163 +7,134 @@
 
 import SwiftUI
 
-struct QuizStartView<Quiz: QuizDisplayable, Destination: View>: View {
-    let quizType: Quiz
-    let destination: Destination
-    var onDismiss: (() -> Void)? = nil
+// MARK: - AMATEUR スタート画面（ローディング演出 → スタートボタン表示）
 
-    @Environment(\.dismiss) var dismiss
-    @EnvironmentObject var pointStore: PointStore
+struct AmateurQuizStartView: View {
+    let onStart: () -> Void
+    private var scale: CGFloat { ScreenUI.current.scale }
 
-    @Binding var currentScreen: Screen
-    @Binding var score: Int
-    @Binding var totalQuestions: Int
+    /// LOADING演出を見せる時間。この秒数が経過すると自動的にスタートボタンへ切り替わる。
+    var loadingDuration: TimeInterval = 3.8
 
-    @State private var goToQuiz = false
-
-    private let screen = UIScreen.main.bounds
-    private var w: CGFloat { screen.width }
-    private var h: CGFloat { screen.height }
-
-    init(
-        quizType: Quiz,
-        currentScreen: Binding<Screen>,
-        score: Binding<Int>,
-        totalQuestions: Binding<Int>,
-        onDismiss: (() -> Void)? = nil,
-        @ViewBuilder destination: () -> Destination
-    ) {
-        self.quizType = quizType
-        self._currentScreen = currentScreen
-        self._score = score
-        self._totalQuestions = totalQuestions
-        self.onDismiss = onDismiss
-        self.destination = destination()
-    }
-
-    private let rules: [(icon: String, text: String)] = [
-        ("10.circle.fill", "10問出題されます"),
-        ("star.fill",      "1問正解で1000pt獲得"),
-        ("flame.fill",     "連続正解でボーナスpt +10%"),
-        ("clock.fill",     "制限時間はありません"),
-    ]
+    @State private var isReadyToStart: Bool = false
 
     var body: some View {
-        ZStack {
-            // Popup card
-            VStack(spacing: 0) {
+        VStack(spacing: 28 * scale) {
+            Spacer()
 
-                // MARK: Top color banner
-                ZStack(alignment: .bottomLeading) {
-                    LinearGradient(
-                        colors: [quizType.color, quizType.color.opacity(0.7)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+            Image("quiz")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 310 * scale, height: 340 * scale)
 
-                    Image(systemName: quizType.icon)
-                        .font(.system(size: w * 0.28, weight: .black))
-                        .foregroundStyle(.white.opacity(0.07))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                        .padding(.trailing, 12)
+            bottomContent
+                .frame(height: 90 * scale)
+                .animation(.easeInOut(duration: 0.3), value: isReadyToStart)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(quizType.name)
-                                .font(.system(size: w * 0.06, weight: .heavy, design: .rounded))
-                                .foregroundStyle(.white)
-                            Spacer()
-                            Button {
-                                onDismiss?()
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 26))
-                                    .foregroundStyle(.white.opacity(0.7))
-                            }
-                        }
-                        Text(quizType.subtitle)
-                            .font(.system(size: w * 0.03, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .lineLimit(2)
-                        
-                        Spacer().frame(height: h * 0.01)
-                    }
-                    .padding(18)
-                }
-                .frame(height: h * 0.16)
-
-                Divider()
-
-                // MARK: Rules list
-                VStack(spacing: 0) {
-                    ForEach(rules.indices, id: \.self) { i in
-                        HStack(spacing: 12) {
-                            Image(systemName: rules[i].icon)
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(quizType.color)
-                                .frame(width: 28)
-
-                            Text(rules[i].text)
-                                .font(.system(size: w * 0.038, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.primary)
-
-                            Spacer()
-
-                            Text("\(i + 1)")
-                                .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                                .foregroundStyle(quizType.color)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3)
-                                .background(Capsule().fill(quizType.color.opacity(0.12)))
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 13)
-
-                        if i < rules.count - 1 {
-                            Divider().padding(.leading, 60)
-                        }
-                    }
-                }
-                .background(Color(.systemBackground))
-
-                Divider()
-
-                Button {
-                    goToQuiz = true
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 15, weight: .bold))
-                        Text("クイズをスタート")
-                            .font(.system(size: w * 0.045, weight: .heavy, design: .rounded))
-                    }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: h * 0.065)
-                    .background(quizType.color)
-                }
-                .buttonStyle(.plain)
-
-                // Add to the ZStack or VStack:
-                .navigationDestination(isPresented: $goToQuiz) {
-                    destination
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .padding(.horizontal, 20)
-            .shadow(color: .black.opacity(0.25), radius: 30, x: 0, y: 10)
+            Spacer()
         }
-        .navigationBarBackButtonHidden(true)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + loadingDuration) {
+                isReadyToStart = true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var bottomContent: some View {
+        if isReadyToStart {
+            QuizStartButton(
+                title: "スタート",
+                action: onStart,
+                backgroundColor: AppColor.Green.vivid
+            )
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+        } else {
+            LoadingDotsView(
+                loadingText: "準備はオッケー？",
+                activeColor: AppColor.Green.vivid,
+                inactiveColor: AppColor.Green.vivid.opacity(0.3)
+            )
+            .transition(.opacity)
+        }
     }
 }
 
-// MARK: - QuizStartItem
+struct VeteranQuizStartView: View {
+    let onStart: () -> Void
+    private var scale: CGFloat { ScreenUI.current.scale }
 
-struct QuizStartItem: Identifiable, Equatable {
-    let id = UUID()
-    let startView: AnyView
+    /// LOADING演出を見せる時間。この秒数が経過すると自動的にスタートボタンへ切り替わる。
+    var loadingDuration: TimeInterval = 3.8
 
-    static func == (lhs: QuizStartItem, rhs: QuizStartItem) -> Bool {
-        lhs.id == rhs.id
+    @State private var isReadyToStart: Bool = false
+
+    var body: some View {
+        VStack(spacing: 28 * scale) {
+            Spacer()
+
+            Image("quiz")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 310 * scale, height: 340 * scale)
+
+            bottomContent
+                .frame(height: 90 * scale)
+                .animation(.easeInOut(duration: 0.3), value: isReadyToStart)
+
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + loadingDuration) {
+                isReadyToStart = true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var bottomContent: some View {
+        if isReadyToStart {
+            QuizStartButton(
+                title: "スタート",
+                action: onStart,
+                backgroundColor: AppColor.Orange.vivid
+            )
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+        } else {
+            LoadingDotsView(
+                loadingText: "準備はオッケー？",
+                activeColor: AppColor.Orange.vivid,
+                inactiveColor: AppColor.Orange.vivid.opacity(0.3)
+            )
+            .transition(.opacity)
+        }
+    }
+}
+
+// MARK: - スタートボタン（紫〜青のカプセル型、汎用部品として独立）
+
+struct QuizStartButton: View {
+    let title: String
+    let action: () -> Void
+    var backgroundColor: Color
+
+    private var scale: CGFloat { ScreenUI.current.scale }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 28 * scale, weight: .heavy))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 22 * scale)
+                .background(backgroundColor)
+                .clipShape(Capsule())
+                .shadow(color: backgroundColor.opacity(0.35), radius: 10 * scale, y: 6 * scale)
+        }
+        .padding(.horizontal, 24 * scale)
     }
 }

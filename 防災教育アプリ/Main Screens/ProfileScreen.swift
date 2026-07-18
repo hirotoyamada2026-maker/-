@@ -8,9 +8,6 @@
 import SwiftUI
 
 struct ProfileScreen: View {
-    @EnvironmentObject var pointStore: PointStore
-    @EnvironmentObject var questProgress: QuestProgressStore
-
     private let screen = UIScreen.main.bounds
     private var w: CGFloat { screen.width }
     private var h: CGFloat { screen.height }
@@ -106,15 +103,7 @@ struct ProfileScreen: View {
                                 .fill(.white)
                         )
 
-                    Text("LEVEL \(pointStore.currentLevel): 防災マスター")
-                        .font(.system(size: w * 0.044, weight: .black, design: .rounded))
-                        .foregroundStyle(Color(red: 0.12, green: 0.10, blue: 0.08))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(.white)
-                        )
+
                 }
 
                 Spacer()
@@ -200,7 +189,5 @@ struct Hexagon: Shape {
 #Preview {
     NavigationStack {
         ProfileScreen()
-            .environmentObject(PointStore())
-            .environmentObject(QuestProgressStore())
     }
 }

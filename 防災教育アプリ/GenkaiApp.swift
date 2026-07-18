@@ -11,12 +11,10 @@ import SwiftData
 @main
 struct YourApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var pointStore = PointStore()
-    
+
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environmentObject(pointStore)
                 .onAppear {
                     AppDelegate.lockOrientation(.portrait)
                 }

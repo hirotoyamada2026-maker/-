@@ -4,25 +4,26 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var selectedTab: AppTab = .home
-    @StateObject private var staminaStore = StaminaStore()  // ← 追加
-    @StateObject private var pointStore = PointStore()
+    @StateObject private var staminaStore = StaminaStore()
+    @StateObject var pointStore: PointStore// ← 追加
     
     var body: some View {
         NavigationStack {
             Group {
                 switch selectedTab {
-                case .home:    HomeScreen()
+                case .home:    HomeScreenView()
                 case .mission: DailyMissionView()
                 case .ranking: RankingScreen()
                 case .profile: ProfileScreen()
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                BousaiTabBar(selectedTab: $selectedTab)
+                CustomTabBar(selectedTab: $selectedTab)
             }
         }
         .ignoresSafeArea(edges: .bottom)
         .environmentObject(staminaStore)
+        .environmentObject(pointStore)
     }
 }
 

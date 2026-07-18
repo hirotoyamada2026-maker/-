@@ -6,102 +6,248 @@
 //
 import SwiftUI
 
-struct QuizResultView<Quiz: QuizDisplayable, Destination: View>: View {
-    let quizType: Quiz
-    let backDestination: Destination
+// MARK: - TRAINEE完了画面
 
-    @Environment(\.currentScreen) var currentScreen
-    @Environment(\.score) var score
-    @Environment(\.totalQuestions) var totalQuestions
+struct TraineeCompletionView: View {
+    private var scale: CGFloat { ScreenUI.current.scale }
 
-    private let screen = UIScreen.main.bounds
-
-    init(
-        quizType: Quiz,
-        @ViewBuilder backDestination: () -> Destination
-    ) {
-        self.quizType = quizType
-        self.backDestination = backDestination()
-    }
+    let onGoHome: () -> Void
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    quizType.color.opacity(0.18),
-                    Color.white
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+        VStack(spacing: 0) {
+            Spacer()
 
-            VStack(spacing: screen.height * 0.03) {
-                HStack(spacing: 12) {
-                    Image(systemName: quizType.icon)
-                        .font(.system(size: screen.height * 0.035, weight: .bold))
-                        .foregroundStyle(quizType.color)
-                        .frame(width: 48, height: 48)
-                        .background(quizType.color.opacity(0.15))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+            Image("treadmilldog")
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 330 * scale)
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(quizType.name)
-                            .font(.system(size: screen.height * 0.028, weight: .bold))
-                        Text("結果")
-                            .font(.system(size: screen.height * 0.018, weight: .medium))
-                            .foregroundStyle(.secondary)
-                    }
+            Spacer()
+                .frame(height: 40 * scale)
+            
+            Text("TRAINING")
+                .font(.system(size: 54 * scale, weight: .heavy))
+                .foregroundColor(Color(red: 0.98, green: 0.7, blue: 0.30))
 
-                    Spacer()
-                }
-                .padding(.horizontal)
+            Text("COMPLETE")
+                .font(.system(size: 54 * scale, weight: .heavy))
+                .foregroundColor(Color(red: 0.98, green: 0.7, blue: 0.30))
 
-                VStack(spacing: 12) {
-                    Text("スコア")
-                        .font(.system(size: screen.height * 0.018, weight: .semibold))
-                        .foregroundStyle(.secondary)
+            Spacer()
 
-                    Text("\(score.wrappedValue)")
-                        .font(.system(size: screen.height * 0.065, weight: .bold))
-                        .foregroundStyle(.primary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, screen.height * 0.03)
-                .background(
-                    RoundedRectangle(cornerRadius: 24)
-                        .fill(.white)
-                        .shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 6)
-                )
-                .padding(.horizontal)
-
-                NavigationLink {
-                    backDestination
-                } label: {
-                    Text("戻る")
-                        .font(.system(size: screen.height * 0.03, weight: .bold))
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(quizType.color)
-                        .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-                .simultaneousGesture(
-                    TapGesture().onEnded {
-                        score.wrappedValue = 0
-                        totalQuestions.wrappedValue = 0
-                    }
-                )
-                .padding(.horizontal)
-
-                Spacer()
+            Button(action: onGoHome) {
+                Text("ホーム画面へ")
+                    .font(.system(size: 20 * scale, weight: .black))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16 * scale)
+                    .background(Color(red: 0.35, green: 0.65, blue: 0.90))
+                    .clipShape(Capsule())
             }
-            .padding(.top, screen.height * 0.05)
+            .padding(.horizontal, 20 * scale)
+            .padding(.bottom, 20 * scale)
         }
-        .navigationBarBackButtonHidden(true)
-        .onDisappear {
-            score.wrappedValue = 0
-            totalQuestions.wrappedValue = 0
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
+    }
+}
+
+// MARK: - 完了画面の結果種別
+
+enum QuizCompletionOutcome {
+    case success
+    case failure
+
+    var mascotImageName: String {
+        switch self {
+        case .success: return "bicyclekick"
+        case .failure: return "sad1"
+        }
+    }
+
+    var titleText: String {
+        switch self {
+        case .success: return "COMPLETE"
+        case .failure: return "FAILED"
+        }
+    }
+
+    var titleColor: Color {
+        switch self {
+        case .success: return Color(red: 0.98, green: 0.76, blue: 0.30)
+        case .failure: return Color(red: 0.90, green: 0.35, blue: 0.35)
         }
     }
 }
 
+// MARK: - QuizResult(時間計測・表示用の計算プロパティを追加)
+
+struct QuizResult {
+    let correctCount: Int
+    let totalCount: Int
+    let elapsedSeconds: TimeInterval
+
+    private var accuracyRatio: Double {
+        guard totalCount > 0 else { return 0 }
+        return Double(correctCount) / Double(totalCount)
+    }
+
+    var outcome: QuizCompletionOutcome {
+        accuracyRatio >= 0.7 ? .success : .failure
+    }
+
+    var accuracyText: String {
+        "\(Int(accuracyRatio * 100))%"
+    }
+
+    var timeText: String {
+        let totalSeconds = Int(elapsedSeconds)
+        let minutes = totalSeconds / 60
+        let seconds = totalSeconds % 60
+        return String(format: "%d:%02d", minutes, seconds)
+    }
+
+    var xpText: String {
+        "+\(correctCount * 10)"
+    }
+}
+
+// MARK: - 完了画面の統計カード1枚分のデータ
+
+struct CompletionStatItem: Identifiable {
+    let id = UUID()
+    let iconName: String       // "target" / "clock" / "lightning"
+    let label: String          // "正確性" / "時間" / "XP"
+    let value: String          // "100%" / "1:39" / "+30"
+    let backgroundColor: Color
+}
+
+// MARK: - 統計カード1枚分の見た目
+
+struct CompletionStatCard: View {
+    private var scale: CGFloat { ScreenUI.current.scale }
+
+    let item: CompletionStatItem
+
+    var body: some View {
+        VStack(spacing: 10 * scale) {
+            Image(item.iconName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 56 * scale, height: 56 * scale)
+
+            Text(item.label)
+                .font(.system(size: 24 * scale, weight: .black))
+                .foregroundColor(.black.opacity(0.8))
+
+            Text(item.value)
+                .font(.system(size: 22 * scale, weight: .heavy))
+                .foregroundColor(.black)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10 * scale)
+                .background(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 10 * scale))
+        }
+        .padding(12 * scale)
+        .frame(maxWidth: .infinity)
+        .background(item.backgroundColor)
+        .clipShape(RoundedRectangle(cornerRadius: 16 * scale))
+    }
+}
+
+// MARK: - AMATEUR以上の完了画面
+struct QuizCompletionView: View {
+    private var scale: CGFloat { ScreenUI.current.scale }
+
+    let outcome: QuizCompletionOutcome
+    let accuracyText: String   // 例: "100%"
+    let timeText: String       // 例: "1:39"
+    let xpText: String         // 例: "+30"
+    let onGoHome: () -> Void
+
+    private var statItems: [CompletionStatItem] {
+        [
+            CompletionStatItem(
+                iconName: "target",
+                label: "正確性",
+                value: accuracyText,
+                backgroundColor: Color(red: 0.80, green: 0.95, blue: 0.92)
+            ),
+            CompletionStatItem(
+                iconName: "clock",
+                label: "時間",
+                value: timeText,
+                backgroundColor: Color(red: 0.85, green: 0.96, blue: 0.72)
+            ),
+            CompletionStatItem(
+                iconName: "lightning",
+                label: "XP",
+                value: xpText,
+                backgroundColor: Color(red: 0.99, green: 0.93, blue: 0.75)
+            )
+        ]
+    }
+
+    var body: some View {
+        VStack(spacing: 16 * scale) {
+            Spacer()
+
+            Image(outcome.mascotImageName)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 260 * scale)
+                .padding(.bottom, 3 * scale)
+
+            Text(outcome.titleText)
+                .font(.system(size: 54 * scale, weight: .heavy))
+                .foregroundColor(outcome.titleColor)
+
+            HStack(spacing: 12 * scale) {
+                ForEach(statItems) { item in
+                    CompletionStatCard(item: item)
+                }
+            }
+            .padding(.horizontal, 20 * scale)
+
+            Spacer()
+
+            Button(action: onGoHome) {
+                Text("ホーム画面へ")
+                    .font(.system(size: 20 * scale, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16 * scale)
+                    .background(Color(red: 0.45, green: 0.75, blue: 0.95))
+                    .clipShape(Capsule())
+            }
+            .padding(.horizontal, 20 * scale)
+            .padding(.bottom, 20 * scale)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
+    }
+}
+
+
+#Preview("TRAINEE完了画面") {
+    TraineeCompletionView(onGoHome: { print("ホーム画面へタップ") })
+}
+#Preview("QuizCompletionView - 成功") {
+    QuizCompletionView(
+        outcome: .success,
+        accuracyText: "100%",
+        timeText: "1:39",
+        xpText: "+30",
+        onGoHome: { print("ホーム画面へタップ") }
+    )
+}
+
+#Preview("QuizCompletionView - 失敗") {
+    QuizCompletionView(
+        outcome: .failure,
+        accuracyText: "40%",
+        timeText: "1:39",
+        xpText: "+30",
+        onGoHome: { print("ホーム画面へタップ") }
+    )
+}
